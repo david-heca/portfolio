@@ -1,8 +1,18 @@
+/* Solo itálica: es la voz de la frase bajo el nombre, nada más la usa. */
+@font-face {
+  font-family: "Junicode";
+  src: url("/assets/fonts/junicode-italic.woff2") format("woff2");
+  font-weight: 300 700;
+  font-style: italic;
+  font-display: swap;
+}
+
 :root {
   /* tipografías */
   --font-display: var(--font-text); /* una sola familia: la jerarquía la ponen peso y tracking */
   --font-text: "Inter Variable", system-ui, sans-serif;
   --font-mono: "Maple Mono", "SF Mono", ui-monospace, monospace;
+  --font-voice: "Junicode", Georgia, serif; /* solo el lead de la portada, en itálica */
 
   /* paleta */
   --color-bg: #ffffff;
@@ -31,6 +41,7 @@
   --text-sm: 14px;         /* la segunda línea de una fila */
   --text-body: 16px;       /* prosa principal y títulos de fila */
   --text-lead: 18px;       /* entradilla */
+  --text-voice: 24px;      /* el lead en Junicode: su ojo es más bajo que el de Inter */
   --text-subhead: 22px;    /* título de sección */
   --text-brand: 24px;      /* wordmark */
   --display: clamp(40px, 9vw, 56px); /* solo el h1 */
@@ -77,6 +88,8 @@
   --bar-h: 6px;            /* barra del eje de Formación */
   --preview: 240px;       /* captura flotante de un proyecto */
   --thumb: 64px;           /* miniatura de fila; el avatar la sobreescribe */
+  --scene-h: clamp(200px, 30vw, 320px); /* la escena de la portada */
+  --pixel: 4px;            /* un píxel de la escena */
 
   --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='8'%3E%3Cpath d='M-8 4C-5.6 7.2 -2.4 7.2 0 4S5.6 .8 8 4S13.6 7.2 16 4S21.6 .8 24 4' fill='none' stroke='%23000' stroke-width='1.25'/%3E%3C/svg%3E");
 

@@ -33,7 +33,7 @@ const t = useTranslations(lang);
   </div>
 
   <div class="intro__text">
-    <p class="lead">{t("intro.lead")}</p>
+    <p class="lead intro__voice">{t("intro.lead")}</p>
     <p class="prose" set:html={t("intro.bio.paragraph1")}></p>
     <p class="prose" set:html={t("intro.bio.paragraph2")}></p>
   </div>
@@ -52,6 +52,14 @@ const t = useTranslations(lang);
   .intro__role { margin-top: 16px; display: flex; flex-wrap: wrap; column-gap: 16px; row-gap: 4px; }
   .intro__fact { display: inline-flex; align-items: center; gap: var(--gap-glyph); }
   .intro__fact [data-icon] { font-size: var(--icon-sm); flex-shrink: 0; }
+
+  .intro__voice {
+    font-family: var(--font-voice);
+    font-style: italic;
+    font-weight: var(--weight-text);
+    font-size: var(--text-voice);
+    letter-spacing: 0;
+  }
 
   .intro__text { margin-top: 48px; display: flex; flex-direction: column; gap: 16px; }
 </style>

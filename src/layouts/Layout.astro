@@ -199,6 +199,9 @@ const personSchema = {
   <body>
     <a class="skip-link" href="#main">{t("common.skipToContent")}</a>
 
+    <!-- Antes de la barra: así la barra nunca pasa por encima de la escena. -->
+    <slot name="scene" />
+
     <Navbar lang={lang} switchTo={switchTo} />
 
     <main id="main" class="page">

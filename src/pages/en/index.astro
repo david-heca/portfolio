@@ -1,6 +1,7 @@
 ---
 import Layout from "@layouts/Layout.astro";
 import Landing from "@components/Landing.astro";
+import Diorama from "@sections/Diorama.astro";
 import SiteFooter from "@ui/SiteFooter.astro";
 import { useTranslations, type Lang } from "@i18n/utils";
 
@@ -14,6 +15,7 @@ const t = useTranslations(lang);
   description={t("meta.home.description")}
   lang={lang}
 >
+  <Diorama slot="scene" />
   <Landing lang={lang} />
   <SiteFooter slot="footer" lang={lang} />
 </Layout>

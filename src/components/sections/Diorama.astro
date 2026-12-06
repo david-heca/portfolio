@@ -1,0 +1,331 @@
+---
+/* El valle de México: el Izta y el Popo al fondo, la ciudad abajo. Se pinta en
+   la tinta del sitio -cada píxel es una mezcla entre `--color-bg` y `--color-ink`-,
+   así que con el tema claro es de día y con el oscuro de noche. */
+---
+
+<div class="diorama" aria-hidden="true">
+  <canvas class="diorama__canvas"></canvas>
+</div>
+
+<style>
+  .diorama {
+    height: var(--scene-h);
+    overflow: hidden;
+  }
+  .diorama__canvas {
+    display: block;
+    image-rendering: pixelated;
+  }
+  /* La barra va debajo: asienta velo y hairline al pegarse arriba, no antes. */
+  :global(html:has(.diorama)) { --nav-offset: var(--scene-h); }
+</style>
+
+<script>
+  type RGB = [number, number, number];
+  type Levels = Record<
+    "skyTop" | "skyBot" | "far" | "farShade" | "snow" | "snowShade" | "mid" | "city" | "lit" | "smoke" | "star" | "plane",
+    number
+  >;
+
+  /* Posición en la rampa fondo→tinta. Con el tema claro lo cercano oscurece
+     y la nieve es papel; con el oscuro lo cercano se funde con la noche. */
+  const LEVELS: Record<"light" | "dark", Levels> = {
+    light: { skyTop: 0.1, skyBot: 0.03, far: 0.26, farShade: 0.34, snow: 0, snowShade: 0.09, mid: 0.46, city: 0.72, lit: 0.5, smoke: 0.2, star: 0, plane: 0.85 },
+    dark: { skyTop: 0.03, skyBot: 0.12, far: 0.17, farShade: 0.12, snow: 0.55, snowShade: 0.38, mid: 0.08, city: 0.04, lit: 0.62, smoke: 0.28, star: 0.75, plane: 0.9 },
+  };
+
+  const STEPS = 32; // tonos de la rampa: lo que la hace pixel art y no degradado
+  const FPS = 10;
+  const SEED = 0x5eed;
+  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
+  const bayer = (x: number, y: number) => BAYER[(y & 3) * 4 + (x & 3)];
+
+  function hash(n: number) {
+    n = Math.imul(n ^ (n >>> 16), 0x45d9f3b);
+    n = Math.imul(n ^ (n >>> 16), 0x45d9f3b);
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+  }
+  const hash2 = (x: number, y: number) => hash(Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ SEED);
+
+  function vnoise(x: number, y: number) {
+    const xi = Math.floor(x), yi = Math.floor(y);
+    const s = (f: number) => f * f * (3 - 2 * f);
+    const u = s(x - xi), v = s(y - yi);
+    const a = hash2(xi, yi), b = hash2(xi + 1, yi), c = hash2(xi, yi + 1), d = hash2(xi + 1, yi + 1);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  }
+  function fbm(x: number, y: number) {
+    let sum = 0, amp = 0.5, f = 1;
+    for (let i = 0; i < 4; i++) {
+      sum += amp * vnoise(x * f, y * f);
+      f *= 2;
+      amp *= 0.5;
+    }
+    return sum / 0.9375;
+  }
+
+  const bump = (u: number, c: number, w: number, h: number) => h * Math.exp(-(((u - c) / w) ** 2));
+
+  /** Altura de la sierra, en fracción del alto de la escena. */
+  function farHeight(u: number) {
+    const izta = Math.max(
+      bump(u, 0.15, 0.035, 0.19), // cabeza
+      bump(u, 0.24, 0.05, 0.25), // pecho
+      bump(u, 0.33, 0.04, 0.21), // rodillas
+      bump(u, 0.4, 0.035, 0.15), // pies
+      bump(u, 0.28, 0.17, 0.11),
+    );
+    const d = Math.abs(u - 0.66) / 0.18;
+    const popo = d < 1 ? Math.min(0.385, 0.42 * Math.pow(1 - d, 1.1)) : 0; // cráter plano
+    const pass = bump(u, 0.52, 0.08, 0.09);
+    const range = 0.05 + 0.04 * fbm(u * 8, 3.1);
+    return Math.max(izta, popo, pass, range) + (fbm(u * 40, 7.7) - 0.5) * 0.012;
+  }
+
+  function readColor(ctx: CanvasRenderingContext2D, value: string): RGB {
+    ctx.fillStyle = "#000";
+    ctx.fillStyle = value.trim();
+    const s = ctx.fillStyle as string;
+    if (s.startsWith("#")) return [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16)) as RGB;
+    const m = s.match(/[\d.]+/g) ?? ["0", "0", "0"];
+    return [+m[0], +m[1], +m[2]];
+  }
+  const pack = ([r, g, b]: RGB) => ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
+
+  function start(canvas: HTMLCanvasElement) {
+    const box = canvas.parentElement!;
+    const root = document.documentElement;
+    const ctx = canvas.getContext("2d")!;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    let W = 0, H = 0, dark = false;
+    let L: Levels = LEVELS.light;
+    let lut: Uint32Array = new Uint32Array(STEPS + 1);
+    let accent = 0;
+    let base = new Uint32Array(0);
+    let sky = new Uint8Array(0);
+    let image: ImageData;
+    let frame: Uint32Array;
+    let lights: { x: number; y: number; period: number; accent: boolean }[] = [];
+    let stars: { x: number; y: number; speed: number; phase: number }[] = [];
+    let crater = { x: 0, y: 0 };
+    let yFar = 0;
+
+    const tone = (t: number, x: number, y: number) =>
+      lut[Math.max(0, Math.min(STEPS, Math.floor(t * STEPS + bayer(x, y))))];
+    const skyLevel = (y: number) => L.skyTop + (L.skyBot - L.skyTop) * Math.min(1, y / yFar);
+
+    function palette() {
+      dark = root.classList.contains("dark");
+      L = LEVELS[dark ? "dark" : "light"];
+      const css = getComputedStyle(root);
+      const bg = readColor(ctx, css.getPropertyValue("--color-bg"));
+      const ink = readColor(ctx, css.getPropertyValue("--color-ink"));
+      accent = pack(readColor(ctx, css.getPropertyValue("--color-accent")));
+      lut = new Uint32Array(STEPS + 1);
+      for (let i = 0; i <= STEPS; i++) {
+        const t = i / STEPS;
+        lut[i] = pack(bg.map((c, k) => Math.round(c + (ink[k] - c) * t)) as RGB);
+      }
+    }
+
+    function build() {
+      const px = parseFloat(getComputedStyle(box).getPropertyValue("--pixel")) || 4;
+      W = Math.ceil(box.clientWidth / px);
+      H = Math.ceil(box.clientHeight / px);
+      if (!W || !H) return;
+      canvas.width = W;
+      canvas.height = H;
+      canvas.style.width = `${W * px}px`;
+      canvas.style.height = `${H * px}px`;
+
+      yFar = H * 0.66;
+      const yCity = Math.round(H * 0.86);
+      const farTop = new Float32Array(W), farH = new Float32Array(W), slope = new Float32Array(W);
+      const midTop = new Float32Array(W), cityTop = new Int32Array(W);
+
+      for (let x = 0; x < W; x++) {
+        const u = x / W;
+        farH[x] = farHeight(u);
+        slope[x] = (farHeight(u + 0.012) - farHeight(u - 0.012)) / 0.024; // ancho fijo: si no, el ruido fino invierte la sombra a franjas
+        farTop[x] = yFar - farH[x] * H * 1.3;
+        midTop[x] = H * 0.77 - (0.02 + 0.09 * fbm(u * 3, 11.3)) * H;
+      }
+      /* Promediada entre columnas: entre dos cimas la pendiente cambia de signo
+         de golpe, y sin esto la sombra corta la ladera con una raya vertical. */
+      const soft = new Float32Array(W);
+      const reach = Math.max(2, Math.round(W * 0.02));
+      for (let x = 0; x < W; x++) {
+        let sum = 0, n = 0;
+        for (let k = Math.max(0, x - reach); k <= Math.min(W - 1, x + reach); k++, n++) sum += slope[k];
+        soft[x] = sum / n;
+      }
+      for (let x = 0; x < W; ) {
+        const w = 2 + Math.floor(hash2(x, 1) * 4);
+        const r = hash2(x, 2);
+        const h = 1 + Math.floor(r * r * r * H * 0.12);
+        for (let i = 0; i < w && x < W; i++, x++) cityTop[x] = yCity - h;
+      }
+
+      let peak = 0;
+      for (let x = Math.floor(W * 0.55); x < W * 0.77; x++) if (farH[x] > farH[peak]) peak = x;
+      crater = { x: peak, y: Math.floor(farTop[peak]) };
+
+      base = new Uint32Array(W * H);
+      sky = new Uint8Array(W * H);
+      lights = [];
+      stars = [];
+
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const i = y * W + x;
+          let t: number;
+          if (y >= cityTop[x]) {
+            t = L.city;
+            const below = y >= yCity;
+            const depth = (y - yCity) / Math.max(1, H - yCity);
+            const p = (below ? 0.05 + 0.17 * depth : x % 2 === 0 && y % 2 === 1 ? 0.3 : 0) * (dark ? 1 : 0.5);
+            if (hash2(x, y * 7 + 3) < p) {
+              lights.push({ x, y, period: 6 + hash2(x, y) * 18, accent: hash2(y, x) < 0.08 });
+              if (!dark) t = L.lit;
+            }
+          } else if (y >= midTop[x]) {
+            t = L.mid;
+          } else if (y >= farTop[x]) {
+            const u = x / W;
+            const shade = Math.max(0, Math.min(1, 0.5 - soft[x] * 0.6)); // 0 de cara a la luz, 1 a la sombra
+            const line = 0.17;
+            const depth = farH[x] > line ? (farH[x] - line) * H * 1.1 * (0.7 + 0.6 * fbm(u * 25, 1.3)) : 0;
+            const snow = y - farTop[x] < depth + (fbm(u * 30, y * 0.3) - 0.5) * 3;
+            t = snow ? L.snow + (L.snowShade - L.snow) * shade : L.far + (L.farShade - L.far) * shade;
+            // Hacia el pie la luz deja de contar: la sierra se aplana en un solo tono.
+            const haze = Math.min(1, (y - farTop[x]) / (H * 0.22));
+            if (!snow) t += ((L.far + L.farShade) / 2 - t) * haze;
+          } else {
+            t = skyLevel(y);
+            sky[i] = 1;
+            if (dark && y < yFar * 0.85 && hash2(x, y + 911) < 0.006) {
+              stars.push({ x, y, speed: 0.6 + hash2(y, x + 5) * 1.6, phase: hash2(x + 7, y) * 6.28 });
+            }
+          }
+          base[i] = tone(t, x, y);
+        }
+      }
+
+      image = ctx.createImageData(W, H);
+      frame = new Uint32Array(image.data.buffer);
+    }
+
+    function draw(time: number) {
+      if (!W || !H) return;
+      frame.set(base);
+
+      for (const s of stars) {
+        const k = 0.55 + 0.45 * Math.sin(time * s.speed + s.phase);
+        frame[s.y * W + s.x] = tone(skyLevel(s.y) + (L.star - skyLevel(s.y)) * k, s.x, s.y);
+      }
+
+      /* La fumarola del Popo: sube del cráter y el viento la tumba hacia la derecha. */
+      const drift = 0.35 * Math.max(0.5, W / 300);
+      for (let y = crater.y - 1; y >= 0; y--) {
+        const dist = crater.y - y;
+        const xc = crater.x + Math.pow(dist, 1.3) * drift + Math.sin(time * 0.4 + dist * 0.12) * 1.2;
+        const w = 1.2 + dist * 0.3;
+        const fade = 1 - dist / (crater.y + 4);
+        for (let x = Math.max(0, Math.floor(xc - 3 * w)); x < Math.min(W, Math.ceil(xc + 3 * w)); x++) {
+          const i = y * W + x;
+          if (!sky[i]) continue;
+          const d = Math.exp(-(((x - xc) / w) ** 2)) * fade * fbm((x - time * 1.5) * 0.18, (y + time * 2.5) * 0.18) * 1.6;
+          if (d < 0.12) continue;
+          const s = skyLevel(y);
+          frame[i] = tone(s + (L.smoke - s) * Math.min(1, d), x, y);
+        }
+      }
+
+      if (dark) {
+        for (const l of lights) {
+          const on = hash2(l.x * 31 + l.y, Math.floor(time / l.period + l.x)) > 0.12;
+          if (on) frame[l.y * W + l.x] = l.accent ? accent : tone(L.lit, l.x, l.y);
+        }
+      }
+
+      /* Un avión en aproximación: en el valle siempre hay uno. */
+      const p = (time % 28) / 18;
+      if (p <= 1) {
+        const x = Math.round(W + 3 - p * (W + 6));
+        const y = Math.round(H * 0.16 + p * H * 0.1);
+        if (x >= 0 && x < W && sky[y * W + x]) {
+          frame[y * W + x] = (time * 1.5) % 1 < 0.25 ? accent : tone(L.plane * 0.7, x, y);
+        }
+      }
+
+      ctx.putImageData(image, 0, 0);
+    }
+
+    let raf = 0, last = 0, visible = true;
+    const t0 = performance.now();
+    function loop(now: number) {
+      raf = requestAnimationFrame(loop);
+      if (now - last < 1000 / FPS) return;
+      last = now;
+      draw((now - t0) / 1000);
+    }
+    function play() {
+      cancelAnimationFrame(raf);
+      if (still || !visible || document.hidden) draw(still ? 0 : (performance.now() - t0) / 1000);
+      else raf = requestAnimationFrame(loop);
+    }
+
+    palette();
+    build();
+    play();
+
+    const themeWatch = new MutationObserver(() => {
+      if (root.classList.contains("dark") === dark) return;
+      palette();
+      build();
+      play();
+    });
+    themeWatch.observe(root, { attributes: true, attributeFilter: ["class"] });
+
+    const resize = new ResizeObserver(() => {
+      const prev = `${W}x${H}`;
+      build();
+      if (`${W}x${H}` !== prev) play();
+    });
+    resize.observe(box);
+
+    const seen = new IntersectionObserver(([e]) => {
+      visible = e.isIntersecting;
+      play();
+    });
+    seen.observe(box);
+
+    document.addEventListener("visibilitychange", play);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      themeWatch.disconnect();
+      resize.disconnect();
+      seen.disconnect();
+      document.removeEventListener("visibilitychange", play);
+    };
+  }
+
+  let running: HTMLCanvasElement | null = null;
+  let stop: (() => void) | null = null;
+
+  function setupDiorama() {
+    const canvas = document.querySelector<HTMLCanvasElement>(".diorama__canvas");
+    if (canvas && canvas === running) return;
+    stop?.();
+    stop = null;
+    running = canvas;
+    if (!canvas) return;
+    stop = start(canvas);
+  }
+
+  setupDiorama();
+  document.addEventListener("astro:page-load", setupDiorama);
+</script>

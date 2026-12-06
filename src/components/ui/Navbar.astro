@@ -72,7 +72,7 @@ const isCurrent = (href: string) => path === href || path.startsWith(href);
       border-color: transparent;
       animation: nav-settle linear both;
       animation-timeline: scroll(root);
-      animation-range: 0px var(--nav-settle);
+      animation-range: var(--nav-offset, 0px) calc(var(--nav-offset, 0px) + var(--nav-settle));
     }
     @keyframes nav-settle {
       to { background-color: var(--color-glass); border-color: var(--color-line); }
