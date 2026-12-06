@@ -37,10 +37,11 @@
 
   /* escala tipográfica */
   --text-label: 12px;      /* raíl y tags, en mono */
-  --text-meta: 13px;       /* barra, pie, rol · ciudad */
+  --text-meta: 14px;       /* barra, pie, rol · ciudad */
   --text-sm: 14px;         /* la segunda línea de una fila */
   --text-body: 16px;       /* prosa principal y títulos de fila */
   --text-lead: 18px;       /* entradilla */
+  --text-read: 18px;       /* prosa de una nota: se lee de corrido, no se escanea */
   --text-voice: 24px;      /* el lead en Junicode: su ojo es más bajo que el de Inter */
   --text-subhead: 22px;    /* título de sección */
   --text-brand: 24px;      /* wordmark */
@@ -356,11 +357,11 @@ body::after {
 
 /* ----- prosa larga ----- */
 .longform {
-  font-size: var(--text-body);
+  font-size: var(--text-read);
   line-height: var(--leading);
   color: var(--color-ink-2);
 }
-.longform > * + * { margin-top: 20px; }
+.longform > * + * { margin-top: 24px; }
 
 .longform h2,
 .longform h3 {
@@ -374,7 +375,7 @@ body::after {
   margin-top: 56px;
 }
 .longform h3 {
-  font-size: var(--text-body);
+  font-size: var(--text-read);
   line-height: var(--leading-title);
   margin-top: 40px;
 }

@@ -12,6 +12,8 @@ const { lang, items } = Astro.props;
 const base = localizePath("/notes/", lang);
 
 const dateFormat = new Intl.DateTimeFormat(lang === "es" ? "es-MX" : "en-US", {
+  // La fecha del frontmatter es medianoche UTC; en la zona del build caería en el día anterior.
+  timeZone: "UTC",
   year: "numeric",
   month: "short",
 });

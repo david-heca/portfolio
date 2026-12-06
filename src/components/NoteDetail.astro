@@ -14,6 +14,8 @@ const { Content } = await render(entry);
 const index = localizePath("/notes/", lang);
 
 const dateFormat = new Intl.DateTimeFormat(lang === "es" ? "es-MX" : "en-US", {
+  // La fecha del frontmatter es medianoche UTC; en la zona del build caería en el día anterior.
+  timeZone: "UTC",
   year: "numeric",
   month: "long",
   day: "numeric",
