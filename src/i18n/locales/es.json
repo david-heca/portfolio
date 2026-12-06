@@ -24,7 +24,8 @@
     "title": "Notas",
     "empty": "Todavía no hay notas publicadas.",
     "all": "Todas las notas",
-    "home": "Inicio"
+    "home": "Inicio",
+    "readTime": "{n} min de lectura"
   },
   "intro": {
     "role": "Applied AI Engineer",

@@ -1,7 +1,7 @@
 ---
 import { Icon } from "astro-icon/components";
 import type { LocalizedEntry } from "@/data/collections";
-import { localizePath, type Lang } from "@i18n/utils";
+import { localizePath, useTranslations, type Lang } from "@i18n/utils";
 
 export interface Props {
   lang: Lang;
@@ -9,7 +9,11 @@ export interface Props {
 }
 
 const { lang, items } = Astro.props;
+const t = useTranslations(lang);
 const base = localizePath("/notes/", lang);
+
+/** A 200 palabras por minuto; nunca menos de uno. */
+const minutes = (body = "") => Math.max(1, Math.round(body.split(/\s+/).filter(Boolean).length / 200));
 
 const dateFormat = new Intl.DateTimeFormat(lang === "es" ? "es-MX" : "en-US", {
   // La fecha del frontmatter es medianoche UTC; en la zona del build caería en el día anterior.
@@ -30,7 +34,7 @@ const dateFormat = new Intl.DateTimeFormat(lang === "es" ? "es-MX" : "en-US", {
           {entry.data.title}
           <Icon name="hugeicons:arrow-right-02" aria-hidden="true" />
         </span>
-        <span class="prose-sm note__summary">{entry.data.summary}</span>
+        <span class="prose-sm note__time">{t("notes.readTime").replace("{n}", String(minutes(entry.body)))}</span>
       </a>
     </li>
   ))}
@@ -39,7 +43,7 @@ const dateFormat = new Intl.DateTimeFormat(lang === "es" ? "es-MX" : "en-US", {
 <style>
   .note { display: block; }
   .note__title { display: block; }
-  .note__summary { display: block; margin-top: 4px; }
+  .note__time { display: block; margin-top: 4px; }
 
   .note:hover [data-icon],
   .note:focus-visible [data-icon] { transform: translateX(4px); }

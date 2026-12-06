@@ -1,17 +1,13 @@
 ---
-title: "Evaluating retrieval when the client has no golden set"
+title: "Evaluating retrieval without a golden set"
 summary: "No client arrives with the questions labelled, and almost none will label them. How to measure whether retrieval improved without that starting point."
 date: 2026-08-26
 tags: ["RAG", "Evaluation", "MLOps"]
 draft: false
 ---
 
-None of the clients I built a RAG system for had questions labelled against their documents, and
-none was going to start labelling them. Labelling means taking two or three days from the person
-who knows the business best, and that person already has a job.
-
-Almost everything written about retrieval evaluation starts by assuming that golden set exists.
-This is how I ended up measuring without it.
+Labelling questions against the documents means taking two or three days from the person who
+knows the business best, and that person already has a job.
 
 ## The questions that already exist
 
@@ -47,7 +43,7 @@ Tuesday as on Thursday, and two people never agree.
 Picking between two holds up much better. I freeze the question set, generate the answers with the
 old configuration and the new one, put them side by side without saying which is which, and let the
 judge pick. I use a model as judge because by hand nobody rereads the whole set every time I move a
-parameter, and with the model the volume stops mattering. On the condition of reviewing a few of
+parameter. On the condition of reviewing a few of
 its verdicts myself: if the judge disagrees with me on the easy ones, I won't know whether what
 went up is the system or its quirk.
 
@@ -56,5 +52,3 @@ went up is the system or its quirk.
 The question set, frozen and in the repository. The results, in the same commit as the prompt, the
 model and the chunking parameters that produced them. Two weeks later someone asks whether that
 improved, and without it there's nothing to compare against.
-
-None of this is a golden set. It's what I use while there isn't one, which so far has been always.
