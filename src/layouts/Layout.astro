@@ -3,6 +3,7 @@ import { ClientRouter } from "astro:transitions";
 import { getHome, localizePath, useTranslations, type Lang } from "@i18n/utils";
 import Navbar from "@ui/Navbar.astro";
 import { channels, email } from "@/data/contact";
+import { feedPath } from "@/data/feed";
 import LanguageHint from "@ui/LanguageHint.astro";
 import "@fontsource-variable/inter/wght.css";
 import "@fontsource/maple-mono/latin-400.css";
@@ -16,9 +17,11 @@ export interface Props {
   tabTitle?: string;
   /** Fuera del índice: sin canonical ni hreflang, que solo valen para páginas reales. */
   noindex?: boolean;
+  /** Una nota: `og:type` pasa a `article` y se emite su `BlogPosting`. */
+  article?: { published: Date; tags: string[] };
 }
 
-const { title, description, lang, tabTitle = title, noindex = false } = Astro.props;
+const { title, description, lang, tabTitle = title, noindex = false, article } = Astro.props;
 const t = useTranslations(lang);
 
 const canonicalURL = new URL(Astro.url.pathname, Astro.site);
@@ -72,6 +75,19 @@ const personSchema = {
   knowsLanguage: ["es", "en"],
   sameAs: channels.map((c) => c.href),
 };
+
+const postSchema = article && {
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  headline: tabTitle,
+  description,
+  datePublished: article.published.toISOString(),
+  inLanguage: lang,
+  keywords: article.tags,
+  url: canonicalURL.toString(),
+  mainEntityOfPage: canonicalURL.toString(),
+  author: { "@type": "Person", name: personSchema.name, url: personSchema.url },
+};
 ---
 
 <!doctype html>
@@ -91,6 +107,7 @@ const personSchema = {
          navegador siga al tema elegido y no al del sistema. -->
     <meta name="theme-color" content="#000000" />
     <link rel="sitemap" href="/sitemap-index.xml" />
+    <link rel="alternate" type="application/rss+xml" title={t("meta.notes.title")} href={feedPath(lang)} />
 
     <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -104,7 +121,13 @@ const personSchema = {
       </>
     )}
 
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={article ? "article" : "website"} />
+    {article && (
+      <>
+        <meta property="article:published_time" content={article.published.toISOString()} />
+        {article.tags.map((tag) => <meta property="article:tag" content={tag} />)}
+      </>
+    )}
     <meta property="og:site_name" content="David Herrera" />
     <meta property="og:url" content={Astro.url} />
     <meta property="og:title" content={title} />
@@ -130,6 +153,9 @@ const personSchema = {
       is:inline
       set:html={JSON.stringify(personSchema)}
     />
+    {postSchema && (
+      <script type="application/ld+json" is:inline set:html={JSON.stringify(postSchema)} />
+    )}
 
     <title>{tabTitle}</title>
 

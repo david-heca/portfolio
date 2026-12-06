@@ -20,6 +20,7 @@ const { entry } = Astro.props;
   tabTitle={entry.data.title}
   description={entry.data.summary}
   lang={lang}
+  article={{ published: entry.data.date, tags: entry.data.tags }}
 >
   <NoteDetail lang={lang} entry={entry} />
   <SiteFooter slot="footer" lang={lang} />

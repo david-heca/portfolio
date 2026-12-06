@@ -2,6 +2,7 @@
 import { Icon } from "astro-icon/components";
 import { useTranslations, type Lang } from "@i18n/utils";
 import { channels } from "@/data/contact";
+import { feedPath } from "@/data/feed";
 import pkg from "../../../package.json";
 
 export interface Props {
@@ -36,6 +37,12 @@ const year = new Date().getFullYear();
           </a>
         </li>
       ))}
+      <li>
+        <a href={feedPath(lang)} class="channel">
+          <Icon name="hugeicons:rss" aria-hidden="true" />
+          <span class="sr-only">{t("common.channels.rss")}</span>
+        </a>
+      </li>
     </ul>
   </div>
 </footer>
