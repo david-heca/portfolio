@@ -24,15 +24,15 @@
 <script>
   type RGB = [number, number, number];
   type Levels = Record<
-    "skyTop" | "skyBot" | "far" | "farShade" | "snow" | "snowShade" | "mid" | "city" | "lit" | "smoke" | "star" | "plane",
+    "skyTop" | "skyBot" | "far" | "farShade" | "snow" | "snowShade" | "mid" | "midRim" | "midDeep" | "city" | "lit" | "smoke" | "star" | "plane",
     number
   >;
 
   /* Posición en la rampa fondo→tinta. Con el tema claro lo cercano oscurece
      y la nieve es papel; con el oscuro lo cercano se funde con la noche. */
   const LEVELS: Record<"light" | "dark", Levels> = {
-    light: { skyTop: 0.1, skyBot: 0.03, far: 0.26, farShade: 0.34, snow: 0, snowShade: 0.09, mid: 0.46, city: 0.72, lit: 0.5, smoke: 0.2, star: 0, plane: 0.85 },
-    dark: { skyTop: 0.03, skyBot: 0.12, far: 0.17, farShade: 0.12, snow: 0.55, snowShade: 0.38, mid: 0.08, city: 0.04, lit: 0.62, smoke: 0.28, star: 0.75, plane: 0.9 },
+    light: { skyTop: 0.1, skyBot: 0.03, far: 0.26, farShade: 0.34, snow: 0, snowShade: 0.09, mid: 0.44, midRim: 0.36, midDeep: 0.58, city: 0.72, lit: 0.5, smoke: 0.2, star: 0, plane: 0.85 },
+    dark: { skyTop: 0.03, skyBot: 0.12, far: 0.17, farShade: 0.12, snow: 0.55, snowShade: 0.38, mid: 0.1, midRim: 0.16, midDeep: 0.06, city: 0.04, lit: 0.62, smoke: 0.28, star: 0.75, plane: 0.9 },
   };
 
   const STEPS = 32; // tonos de la rampa: lo que la hace pixel art y no degradado
@@ -79,8 +79,19 @@
     const d = Math.abs(u - 0.66) / 0.18;
     const popo = d < 1 ? Math.min(0.385, 0.42 * Math.pow(1 - d, 1.1)) : 0; // cráter plano
     const pass = bump(u, 0.52, 0.08, 0.09);
-    const range = 0.05 + 0.04 * fbm(u * 8, 3.1);
+    const range = 0.02 + 0.08 * fbm(u * 5, 3.1);
     return Math.max(izta, popo, pass, range) + (fbm(u * 40, 7.7) - 0.5) * 0.012;
+  }
+
+  /** Los cerros de enfrente -la Estrella, la sierra de Santa Catarina-, en fracción del alto. */
+  function midHeight(u: number) {
+    const cones = Math.max(
+      bump(u, 0.1, 0.05, 0.06),
+      bump(u, 0.46, 0.035, 0.07),
+      bump(u, 0.56, 0.05, 0.05),
+      bump(u, 0.86, 0.06, 0.08),
+    );
+    return 0.02 + 0.04 * fbm(u * 4, 11.3) + cones;
   }
 
   function readColor(ctx: CanvasRenderingContext2D, value: string): RGB {
@@ -150,7 +161,7 @@
         farH[x] = farHeight(u);
         slope[x] = (farHeight(u + 0.012) - farHeight(u - 0.012)) / 0.024; // ancho fijo: si no, el ruido fino invierte la sombra a franjas
         farTop[x] = yFar - farH[x] * H * 1.3;
-        midTop[x] = H * 0.77 - (0.02 + 0.09 * fbm(u * 3, 11.3)) * H;
+        midTop[x] = H * 0.8 - midHeight(u) * H;
       }
       /* Promediada entre columnas: entre dos cimas la pendiente cambia de signo
          de golpe, y sin esto la sombra corta la ladera con una raya vertical. */
@@ -191,13 +202,15 @@
               if (!dark) t = L.lit;
             }
           } else if (y >= midTop[x]) {
-            t = L.mid;
+            // Arista clara y falda que se hunde hacia la ciudad: sin eso los cerros son una franja.
+            const d = y - midTop[x];
+            t = d < 1 ? L.midRim : L.mid + (L.midDeep - L.mid) * Math.min(1, d / (H * 0.1));
           } else if (y >= farTop[x]) {
             const u = x / W;
             const shade = Math.max(0, Math.min(1, 0.5 - soft[x] * 0.6)); // 0 de cara a la luz, 1 a la sombra
             const line = 0.17;
             const depth = farH[x] > line ? (farH[x] - line) * H * 1.1 * (0.7 + 0.6 * fbm(u * 25, 1.3)) : 0;
-            const snow = y - farTop[x] < depth + (fbm(u * 30, y * 0.3) - 0.5) * 3;
+            const snow = depth > 0 && y - farTop[x] < depth + (fbm(u * 30, y * 0.3) - 0.5) * 3;
             t = snow ? L.snow + (L.snowShade - L.snow) * shade : L.far + (L.farShade - L.far) * shade;
             // Hacia el pie la luz deja de contar: la sierra se aplana en un solo tono.
             const haze = Math.min(1, (y - farTop[x]) / (H * 0.22));
@@ -230,14 +243,14 @@
       const drift = 0.35 * Math.max(0.5, W / 300);
       for (let y = crater.y - 1; y >= 0; y--) {
         const dist = crater.y - y;
-        const xc = crater.x + Math.pow(dist, 1.3) * drift + Math.sin(time * 0.4 + dist * 0.12) * 1.2;
-        const w = 1.2 + dist * 0.3;
+        const xc = crater.x + Math.pow(dist, 1.3) * drift + Math.sin(time * 0.7 + dist * 0.15) * 2;
+        const w = 1.5 + dist * 0.45;
         const fade = 1 - dist / (crater.y + 4);
         for (let x = Math.max(0, Math.floor(xc - 3 * w)); x < Math.min(W, Math.ceil(xc + 3 * w)); x++) {
           const i = y * W + x;
           if (!sky[i]) continue;
-          const d = Math.exp(-(((x - xc) / w) ** 2)) * fade * fbm((x - time * 1.5) * 0.18, (y + time * 2.5) * 0.18) * 1.6;
-          if (d < 0.12) continue;
+          const d = Math.exp(-(((x - xc) / w) ** 2)) * fade * fbm((x - time * 4) * 0.15, (y + time * 6) * 0.15) * 2.2;
+          if (d < 0.08) continue;
           const s = skyLevel(y);
           frame[i] = tone(s + (L.smoke - s) * Math.min(1, d), x, y);
         }
