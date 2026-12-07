@@ -58,6 +58,9 @@ export default defineConfig({
   vite: {
     build: {
       cssTarget: ["chrome111", "edge111", "firefox114", "safari16.4", "ios16.4"],
+      /* Ningún script en línea: si el último script de módulo de la página no tiene
+         `src`, el router de Astro inserta un `data:` para esperarlo, y la CSP lo bloquea. */
+      assetsInlineLimit: 0,
     },
   },
 });

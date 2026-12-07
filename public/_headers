@@ -24,3 +24,15 @@
 # por etag-: ahí sí se reemplaza el archivo sin tocar el nombre.
 /assets/fonts/*
   Cache-Control: public, max-age=31536000, immutable
+
+# HTML: el router precarga cada página al pasar sobre el enlace, pero con el
+# `max-age=0` de Workers el clic la vuelve a pedir y espera al servidor. Un minuto
+# basta para que el clic use la precarga; tras un deploy, el cambio tarda ese minuto.
+/
+  Cache-Control: public, max-age=60, stale-while-revalidate=600
+/en/
+  Cache-Control: public, max-age=60, stale-while-revalidate=600
+/notes/*
+  Cache-Control: public, max-age=60, stale-while-revalidate=600
+/en/notes/*
+  Cache-Control: public, max-age=60, stale-while-revalidate=600
