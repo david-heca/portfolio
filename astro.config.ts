@@ -40,6 +40,10 @@ export default defineConfig({
   integrations: [icon(), sitemap({ filter: (page) => !/\/404\/?$/.test(page) }), prepareDist],
   site: "https://davidherrera.dev",
 
+  /* Precarga cada enlace interno en cuanto entra en la vista: el sitio son pocas
+     páginas y el edge a veces tarda más de un segundo en servir el HTML. */
+  prefetch: { prefetchAll: true, defaultStrategy: "viewport" },
+
   server: {
     host: true,
     open: true,
